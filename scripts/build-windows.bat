@@ -1,0 +1,61 @@
+@echo off
+rem Build and package Roll Manager on Windows with Qt 5.4 (MinGW 4.9.1).
+rem
+rem   scripts\build-windows.bat [QtDir]
+rem
+rem QtDir defaults to C:\Qt\Qt5.4.2\5.4\mingw491_32 (the Qt 5.4.2 installer default).
+rem Output: dist\roll-mgr\ (ready to copy or zip) and dist\roll-mgr-<version>-win32.zip
+
+setlocal enabledelayedexpansion
+set ROOT=%~dp0..
+set QTDIR=%~1
+if "%QTDIR%"=="" set QTDIR=C:\Qt\Qt5.4.2\5.4\mingw491_32
+set MINGW=%QTDIR%\..\..\Tools\mingw491_32\bin
+if not exist "%QTDIR%\bin\qmake.exe" (
+    echo Qt not found in %QTDIR%. Pass the Qt directory as the first argument.
+    exit /b 1
+)
+set PATH=%QTDIR%\bin;%MINGW%;%PATH%
+
+set BUILD=%ROOT%\build-win
+if not exist "%BUILD%" mkdir "%BUILD%"
+pushd "%BUILD%"
+qmake "%ROOT%\roll-mgr.pro" -r -spec win32-g++ "CONFIG-=debug_and_release" "CONFIG+=release" || goto :error
+mingw32-make -j%NUMBER_OF_PROCESSORS% || goto :error
+
+echo.
+echo === Running unit tests
+tests\tst_core.exe || goto :error
+popd
+
+echo.
+echo === Packaging
+set DIST=%ROOT%\dist\roll-mgr
+if exist "%DIST%" rmdir /s /q "%DIST%"
+mkdir "%DIST%"
+copy /y "%BUILD%\bin\roll-mgr.exe" "%DIST%\" >nul || goto :error
+windeployqt --release "%DIST%\roll-mgr.exe" || goto :error
+rem MinGW runtime
+for %%f in (libgcc_s_dw2-1.dll libstdc++-6.dll libwinpthread-1.dll) do (
+    if exist "%QTDIR%\bin\%%f" copy /y "%QTDIR%\bin\%%f" "%DIST%\" >nul
+)
+rem our translations + Qt's own Chinese strings
+if not exist "%DIST%\translations" mkdir "%DIST%\translations"
+copy /y "%BUILD%\bin\translations\*.qm" "%DIST%\translations\" >nul
+for %%f in (qt_zh_CN.qm qtbase_zh_CN.qm) do (
+    if exist "%QTDIR%\translations\%%f" copy /y "%QTDIR%\translations\%%f" "%DIST%\translations\" >nul
+)
+copy /y "%ROOT%\README.md" "%DIST%\" >nul
+copy /y "%ROOT%\LICENSE" "%DIST%\LICENSE.txt" >nul
+if not exist "%DIST%\samples" mkdir "%DIST%\samples"
+copy /y "%ROOT%\samples\*.*" "%DIST%\samples\" >nul
+
+echo.
+echo Done: %DIST%
+echo Create an empty "data" folder next to roll-mgr.exe to run in portable mode.
+exit /b 0
+
+:error
+echo Build failed.
+popd
+exit /b 1

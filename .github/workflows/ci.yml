@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Real Qt 5.4.1 + GCC 4.9 (Ubuntu 15.04 userland): checks that the code only uses Qt 5.4 / C++11 APIs.
+  linux-qt54:
+    name: Linux - Qt 5.4.1 / GCC 4.9
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore Qt 5.4 root filesystem
+        id: cache-root
+        uses: actions/cache@v4
+        with:
+          path: vivid-root.tar.zst
+          key: vivid-qt541-root-v1
+
+      - name: Bootstrap Ubuntu 15.04 with Qt 5.4.1
+        if: steps.cache-root.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debootstrap zstd
+          sudo debootstrap --variant=minbase --arch=amd64 vivid /opt/vivid http://old-releases.ubuntu.com/ubuntu
+          echo "deb http://old-releases.ubuntu.com/ubuntu vivid main universe" | sudo tee /opt/vivid/etc/apt/sources.list
+          sudo chroot /opt/vivid bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends qt5-default qtbase5-dev qtbase5-private-dev qttools5-dev-tools libqt5sql5-sqlite g++ make"
+          sudo tar -C /opt/vivid --zstd -cf vivid-root.tar.zst .
+          sudo chown $USER vivid-root.tar.zst
+
+      - name: Unpack root filesystem
+        if: steps.cache-root.outputs.cache-hit == 'true'
+        run: |
+          sudo mkdir -p /opt/vivid
+          sudo tar -C /opt/vivid --zstd -xf vivid-root.tar.zst
+
+      - name: Build and test
+        run: |
+          sudo mkdir -p /opt/vivid/src
+          sudo mount --bind "$GITHUB_WORKSPACE" /opt/vivid/src
+          sudo chroot /opt/vivid bash -c "qmake -v && mkdir -p /build && cd /build && qmake /src/roll-mgr.pro && make -j4 && ./tests/tst_core"
+
+  # Windows with the official Qt 5.4.2 / MinGW 4.9.1 toolchain (the production target).
+  windows-qt54:
+    name: Windows - Qt 5.4.2 / MinGW 4.9.1
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      QT_INSTALL_DIR: C:\Qt\Qt5.4.2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore Qt 5.4.2
+        id: cache-qt
+        uses: actions/cache@v4
+        with:
+          path: C:\Qt\Qt5.4.2
+          key: qt542-mingw491-v1
+
+      - name: Install Qt 5.4.2 (offline installer, unattended)
+        if: steps.cache-qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          curl.exe -L --retry 3 -o qt-installer.exe https://download.qt.io/archive/qt/5.4/5.4.2/qt-opensource-windows-x86-mingw491_opengl-5.4.2.exe
+          $p = Start-Process -FilePath .\qt-installer.exe -ArgumentList '--script', 'scripts\ci\qt-installer-noninteractive.qs', '--verbose' -PassThru
+          if (-not $p.WaitForExit(2400000)) { $p.Kill(); throw "Qt installer timed out" }
+          Get-ChildItem C:\Qt\Qt5.4.2
+          if (-not (Test-Path C:\Qt\Qt5.4.2\5.4\mingw491_32\bin\qmake.exe)) { throw "qmake not found after install" }
+          # keep the cache small
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue C:\Qt\Qt5.4.2\Examples, C:\Qt\Qt5.4.2\Docs, C:\Qt\Qt5.4.2\Tools\QtCreator
+
+      - name: Build, test and package
+        shell: cmd
+        run: call scripts\build-windows.bat C:\Qt\Qt5.4.2\5.4\mingw491_32
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: roll-mgr-win32-qt5.4.2
+          path: dist/roll-mgr
+
+  # Extra Windows check with a current MinGW-w64 toolchain (Qt 5.15) to catch compiler/platform issues.
+  windows-msys2:
+    name: Windows - MSYS2 MinGW-w64 / Qt 5.15
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-qt5-base
+            mingw-w64-x86_64-qt5-tools
+      - name: Build and test
+        run: |
+          mkdir build && cd build
+          qmake ../roll-mgr.pro "CONFIG-=debug_and_release" "CONFIG+=release"
+          mingw32-make -j4
+          ./tests/tst_core.exe

@@ -1,0 +1,6 @@
+#ifndef ROLLMGR_VERSION_H
+#define ROLLMGR_VERSION_H
+
+#define ROLLMGR_VERSION "1.0.0"
+
+#endif
