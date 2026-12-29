@@ -26,7 +26,14 @@ mingw32-make -j%NUMBER_OF_PROCESSORS% || goto :error
 
 echo.
 echo === Running unit tests
-tests\tst_core.exe || goto :error
+rem the unpacked (unpatched) Qt does not know its own plugin folder
+set QT_PLUGIN_PATH=%QTDIR%\plugins
+tests\tst_core.exe
+set TESTRC=%ERRORLEVEL%
+if not "%TESTRC%"=="0" (
+    echo Unit tests failed, exit code %TESTRC%
+    goto :error
+)
 popd
 
 echo.
