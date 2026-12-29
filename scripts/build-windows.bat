@@ -45,7 +45,9 @@ set DIST=%ROOT%\dist\roll-mgr
 if exist "%DIST%" rmdir /s /q "%DIST%"
 mkdir "%DIST%"
 copy /y "%BUILD%\bin\roll-mgr.exe" "%DIST%\" >nul || goto :error
-windeployqt --release "%DIST%\roll-mgr.exe" || goto :error
+windeployqt --release --no-translations "%DIST%\roll-mgr.exe" || goto :error
+rem only the SQLite driver is used
+for %%d in (qsqlmysql qsqlodbc qsqlpsql) do if exist "%DIST%\sqldrivers\%%d.dll" del "%DIST%\sqldrivers\%%d.dll"
 rem MinGW runtime
 for %%f in (libgcc_s_dw2-1.dll libstdc++-6.dll libwinpthread-1.dll) do (
     if exist "%QTDIR%\bin\%%f" copy /y "%QTDIR%\bin\%%f" "%DIST%\" >nul
