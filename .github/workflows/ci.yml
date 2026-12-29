@@ -100,6 +100,8 @@ jobs:
       - name: Build and test
         run: |
           mkdir build && cd build
-          qmake ../roll-mgr.pro "CONFIG-=debug_and_release" "CONFIG+=release"
+          QMAKE=$(command -v qmake-qt5 || command -v qmake)
+          $QMAKE -v
+          $QMAKE ../roll-mgr.pro "CONFIG-=debug_and_release" "CONFIG+=release"
           mingw32-make -j4
           ./tests/tst_core.exe

@@ -38,7 +38,7 @@ if ($used -lt 2) { throw "Qt/MinGW archives not found in the installer" }
 
 $qtBin = Join-Path $Target "5.4\mingw491_32\bin"
 Set-Content -Path (Join-Path $qtBin "qt.conf") -Value "[Paths]`r`nPrefix=..`r`n" -Encoding Ascii
-Remove-Item -Recurse -Force $work
+Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 
 & (Join-Path $qtBin "qmake.exe") -v
 if ($LASTEXITCODE -ne 0) { throw "qmake does not run" }
