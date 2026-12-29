@@ -49,7 +49,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     env:
-      QT_INSTALL_DIR: C:\Qt\Qt5.4.2
+      QT_QPA_PLATFORM_PLUGIN_PATH: C:\Qt\Qt5.4.2\5.4\mingw491_32\plugins\platforms
     steps:
       - uses: actions/checkout@v4
 
@@ -58,19 +58,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\Qt\Qt5.4.2
-          key: qt542-mingw491-v1
+          key: qt542-mingw491-7z-v1
 
-      - name: Install Qt 5.4.2 (offline installer, unattended)
+      - name: Install Qt 5.4.2 (components unpacked from the offline installer)
         if: steps.cache-qt.outputs.cache-hit != 'true'
         shell: pwsh
-        run: |
-          curl.exe -L --retry 3 -o qt-installer.exe https://download.qt.io/archive/qt/5.4/5.4.2/qt-opensource-windows-x86-mingw491_opengl-5.4.2.exe
-          $p = Start-Process -FilePath .\qt-installer.exe -ArgumentList '--script', 'scripts\ci\qt-installer-noninteractive.qs', '--verbose' -PassThru
-          if (-not $p.WaitForExit(2400000)) { $p.Kill(); throw "Qt installer timed out" }
-          Get-ChildItem C:\Qt\Qt5.4.2
-          if (-not (Test-Path C:\Qt\Qt5.4.2\5.4\mingw491_32\bin\qmake.exe)) { throw "qmake not found after install" }
-          # keep the cache small
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue C:\Qt\Qt5.4.2\Examples, C:\Qt\Qt5.4.2\Docs, C:\Qt\Qt5.4.2\Tools\QtCreator
+        run: scripts\ci\install-qt54-windows.ps1 -Target C:\Qt\Qt5.4.2
+
+      - name: Qt version
+        shell: cmd
+        run: C:\Qt\Qt5.4.2\5.4\mingw491_32\bin\qmake.exe -query
 
       - name: Build, test and package
         shell: cmd
@@ -84,7 +81,7 @@ jobs:
 
   # Extra Windows check with a current MinGW-w64 toolchain (Qt 5.15) to catch compiler/platform issues.
   windows-msys2:
-    name: Windows - MSYS2 MinGW-w64 / Qt 5.15
+    name: Windows - MSYS2 UCRT64 / Qt 5.15
     runs-on: windows-2022
     defaults:
       run:
@@ -93,13 +90,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: false
           install: >-
             make
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-qt5-base
-            mingw-w64-x86_64-qt5-tools
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-qt5-tools
       - name: Build and test
         run: |
           mkdir build && cd build

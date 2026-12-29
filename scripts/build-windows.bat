@@ -15,7 +15,8 @@ if not exist "%QTDIR%\bin\qmake.exe" (
     echo Qt not found in %QTDIR%. Pass the Qt directory as the first argument.
     exit /b 1
 )
-set PATH=%QTDIR%\bin;%MINGW%;%PATH%
+rem keep other toolchains (and sh.exe, which breaks mingw32-make) out of PATH
+set PATH=%QTDIR%\bin;%MINGW%;%SystemRoot%\system32;%SystemRoot%;%SystemRoot%\System32\Wbem
 
 set BUILD=%ROOT%\build-win
 if not exist "%BUILD%" mkdir "%BUILD%"

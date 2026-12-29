@@ -49,6 +49,11 @@ TRANSLATIONS = \
 isEmpty(QMAKE_LRELEASE) {
     win32: QMAKE_LRELEASE = $$[QT_INSTALL_BINS]/lrelease.exe
     else: QMAKE_LRELEASE = $$[QT_INSTALL_BINS]/lrelease
+    # some distributions only ship a suffixed name
+    !exists($$QMAKE_LRELEASE) {
+        win32: exists($$[QT_INSTALL_BINS]/lrelease-qt5.exe): QMAKE_LRELEASE = $$[QT_INSTALL_BINS]/lrelease-qt5.exe
+        !win32: exists($$[QT_INSTALL_BINS]/lrelease-qt5): QMAKE_LRELEASE = $$[QT_INSTALL_BINS]/lrelease-qt5
+    }
 }
 QM_DIR = $$DESTDIR/translations
 mkpath($$QM_DIR)
