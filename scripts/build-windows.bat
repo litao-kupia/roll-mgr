@@ -28,8 +28,11 @@ echo.
 echo === Running unit tests
 rem the unpacked (unpatched) Qt does not know its own plugin folder
 set QT_PLUGIN_PATH=%QTDIR%\plugins
-tests\tst_core.exe
+if exist test-results.txt del test-results.txt
+tests\tst_core.exe -o test-results.txt,txt
 set TESTRC=%ERRORLEVEL%
+if exist test-results.txt type test-results.txt
+findstr /b /c:"Totals:" test-results.txt >nul 2>&1 || set TESTRC=no-result
 if not "%TESTRC%"=="0" (
     echo Unit tests failed, exit code %TESTRC%
     goto :error

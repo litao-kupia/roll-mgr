@@ -295,7 +295,7 @@ bool read(const QString &path, QList<SheetData> *sheets, QString *error)
     }
     Package pkg;
     pkg.zip = &zip;
-    const QList<QZipReader::FileInfo> infos = zip.fileInfoList();
+    const auto infos = zip.fileInfoList();  // QList in Qt 5.4, QVector in later versions
     for (int i = 0; i < infos.size(); ++i)
         pkg.names.insert(infos.at(i).filePath.toLower(), infos.at(i).filePath);
 
